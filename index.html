@@ -252,6 +252,9 @@
       { title: "Tap Rush", category: "Casual", mode: "tap", icon: "👆", cover: "linear-gradient(135deg,#7a426d,#cf6594)", tag: "Quick play", rating: "4.6", time: "1 min" },
       { title: "Asteroid Dodge", category: "Arcade", mode: "dodge", icon: "🚀", cover: "linear-gradient(135deg,#293b69,#536fc3)", tag: "New", rating: "4.7", time: "3 min" },
       { title: "Word Sprint", category: "Puzzle", mode: "word", icon: "🔤", cover: "linear-gradient(135deg,#475d4d,#78a864)", tag: "Brainy", rating: "4.7", time: "1 min" },
+      { title: "Sky Hop", category: "Arcade", mode: "platformer", icon: "☁️", cover: "linear-gradient(135deg,#4f6ca7,#86c6d8)", tag: "Platformer", rating: "4.8", time: "3 min" },
+      { title: "Pocket Farm", category: "Casual", mode: "farm", icon: "🌱", cover: "linear-gradient(135deg,#416542,#a1aa62)", tag: "Cozy", rating: "4.8", time: "5 min" },
+      { title: "Block Builder", category: "Casual", mode: "builder", icon: "🧱", cover: "linear-gradient(135deg,#3b6570,#7aaa94)", tag: "Creative", rating: "4.7", time: "5 min" },
       { title: "Snake Sprint", category: "Arcade", mode: "snake", icon: "🍏", cover: "linear-gradient(135deg,#365d39,#97a84b)", tag: "Quick play", rating: "4.5", time: "2 min" },
       { title: "Paddle Pop", category: "Casual", mode: "pong", icon: "🎾", cover: "linear-gradient(135deg,#376875,#50b8bc)", tag: "2-minute fun", rating: "4.6", time: "2 min" },
       { title: "Color Memory", category: "Puzzle", mode: "memory", icon: "🎨", cover: "linear-gradient(135deg,#713c64,#d77884)", tag: "Chill", rating: "4.6", time: "3 min" },
@@ -374,7 +377,8 @@
       document.body.style.overflow = "hidden";
       const starts = {
         snake: startSnake, pong: startPong, breakout: startBreakout,
-        memory: startMemory, "2048": start2048, tap: startTap, dodge: startDodge, word: startWord
+        memory: startMemory, "2048": start2048, tap: startTap, dodge: startDodge, word: startWord,
+        platformer: startSkyHop, farm: startPocketFarm, builder: startBlockBuilder
       };
       starts[game.mode]();
       document.getElementById("close-game").focus();
@@ -567,6 +571,170 @@
       input.focus();scoreline.textContent=`Words: 0 · ${time}s left`;
       const tick=()=>{time--;scoreline.textContent=`Words: ${score} · ${time}s left`;if(time<=0){status.textContent="Time's up!";input.disabled=true;scoreline.textContent=`Time! You typed ${score} words.`;}else timers.push(setTimeout(tick,1000));};
       timers.push(setTimeout(tick,1000));
+    }
+    function startSkyHop() {
+      const ctx = setupCanvas("Arrow keys to move, Space to jump. Collect all five stars!", 640, 360);
+      const canvas = mount.querySelector("canvas");
+      const player = { x: 45, y: 300, w: 24, h: 30, vy: 0, grounded: false };
+      const platforms = [
+        { x: 90, y: 270, w: 105 }, { x: 235, y: 220, w: 105 },
+        { x: 375, y: 170, w: 105 }, { x: 510, y: 120, w: 105 }
+      ];
+      const stars = [
+        { x: 142, y: 240 }, { x: 285, y: 190 }, { x: 425, y: 140 },
+        { x: 560, y: 90 }, { x: 550, y: 300 }
+      ];
+      const held = {};
+      let ended = false;
+      const onKeyDown = event => {
+        if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+        held[event.key] = true;
+      };
+      const keyUp = event => { held[event.key] = false; };
+      keyHandler = onKeyDown;
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", keyUp);
+      cleanup = () => {
+        window.removeEventListener("keydown", onKeyDown);
+        window.removeEventListener("keyup", keyUp);
+      };
+      function frame() {
+        animationId = requestAnimationFrame(frame);
+        if (ended) return;
+        const oldBottom = player.y + player.h;
+        if (held.ArrowLeft) player.x = Math.max(0, player.x - 3.5);
+        if (held.ArrowRight) player.x = Math.min(640 - player.w, player.x + 3.5);
+        if (held[" "] && player.grounded) {
+          player.vy = -9.5;
+          player.grounded = false;
+        }
+        player.vy = Math.min(10, player.vy + 0.42);
+        player.y += player.vy;
+        player.grounded = false;
+        if (player.y + player.h >= 332) {
+          player.y = 332 - player.h;
+          player.vy = 0;
+          player.grounded = true;
+        }
+        platforms.forEach(platform => {
+          const overlaps = player.x + player.w > platform.x && player.x < platform.x + platform.w;
+          if (player.vy >= 0 && overlaps && oldBottom <= platform.y && player.y + player.h >= platform.y) {
+            player.y = platform.y - player.h;
+            player.vy = 0;
+            player.grounded = true;
+          }
+        });
+        for (let i = stars.length - 1; i >= 0; i--) {
+          if (Math.hypot(player.x + player.w / 2 - stars[i].x, player.y + player.h / 2 - stars[i].y) < 24) stars.splice(i, 1);
+        }
+        ctx.fillStyle = "#18243d";
+        ctx.fillRect(0, 0, 640, 360);
+        ctx.fillStyle = "#26395b";
+        for (let i = 0; i < 22; i++) ctx.fillRect((i * 97) % 640, (i * 53) % 280, 2, 2);
+        ctx.fillStyle = "#507865";
+        ctx.fillRect(0, 332, 640, 28);
+        platforms.forEach(platform => {
+          ctx.fillStyle = "#78f0c2";
+          ctx.beginPath();
+          ctx.roundRect(platform.x, platform.y, platform.w, 12, 6);
+          ctx.fill();
+        });
+        stars.forEach(star => {
+          ctx.fillStyle = "#ffd76a";
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, 8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.fillStyle = "#ffb18a";
+        ctx.beginPath();
+        ctx.roundRect(player.x, player.y, player.w, player.h, 7);
+        ctx.fill();
+        scoreline.textContent = `Stars left: ${stars.length}`;
+        if (stars.length === 0) {
+          ended = true;
+          scoreline.textContent = "All five stars collected. Nice hopping!";
+        }
+      }
+      animationId = requestAnimationFrame(frame);
+      canvas.setAttribute("aria-label", "Sky Hop platform game. Use arrow keys and Space.");
+    }
+    function startPocketFarm() {
+      instructions.textContent = "Plant seeds, wait a moment, then harvest. Use your coins to grow more.";
+      let coins = 8;
+      let seeds = 3;
+      const plots = Array.from({ length: 12 }, () => "empty");
+      function draw() {
+        mount.innerHTML = `<div class="game-ui" style="min-height:0;gap:14px">
+          <button type="button" class="start-again" data-buy-seed ${coins < 4 ? "disabled" : ""}>Buy a seed · 4 coins</button>
+          <div class="tap-board" style="grid-template-columns:repeat(4,1fr)">
+            ${plots.map((plot, index) => `<button class="tap-dot ${plot === "ready" ? "target" : ""}" type="button" data-plot="${index}" aria-label="Farm plot ${index + 1}: ${plot}">${plot === "empty" ? "＋" : plot === "growing" ? "🌱" : "🌽"}</button>`).join("")}
+          </div>
+        </div>`;
+        scoreline.textContent = `Coins: ${coins} · Seeds: ${seeds}`;
+      }
+      const clickFarm = event => {
+        if (event.target.closest("[data-buy-seed]")) {
+          if (coins >= 4) { coins -= 4; seeds++; draw(); }
+          return;
+        }
+        const plotButton = event.target.closest("[data-plot]");
+        if (!plotButton) return;
+        const index = Number(plotButton.dataset.plot);
+        if (plots[index] === "empty" && seeds > 0) {
+          seeds--;
+          plots[index] = "growing";
+          draw();
+          timers.push(setTimeout(() => {
+            if (plots[index] === "growing") { plots[index] = "ready"; draw(); }
+          }, 1800));
+        } else if (plots[index] === "ready") {
+          plots[index] = "empty";
+          coins += 6;
+          draw();
+        }
+      };
+      mount.addEventListener("click", clickFarm);
+      cleanup = () => mount.removeEventListener("click", clickFarm);
+      draw();
+    }
+    function startBlockBuilder() {
+      instructions.textContent = "Click tiles to cycle through grass, stone, water, and empty space. Build whatever you like.";
+      mount.innerHTML = '<div class="game-ui" style="min-height:0;padding:8px"><span>Tap a tile to change it · Right-click to erase</span></div>';
+      const ctx = setupCanvas("Click tiles to build.", 640, 352);
+      const canvas = mount.querySelector("canvas");
+      const tileSize = 32;
+      const columns = canvas.width / tileSize;
+      const rows = canvas.height / tileSize;
+      const colors = [null, "#72bd80", "#9d9ba4", "#538bd1"];
+      const world = Array.from({ length: rows }, () => Array(columns).fill(0));
+      function draw() {
+        ctx.fillStyle = "#17202a";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        world.forEach((row, y) => row.forEach((tile, x) => {
+          if (tile) {
+            ctx.fillStyle = colors[tile];
+            ctx.fillRect(x * tileSize + 1, y * tileSize + 1, tileSize - 2, tileSize - 2);
+          }
+          ctx.strokeStyle = "rgba(255,255,255,.09)";
+          ctx.strokeRect(x * tileSize, y * tileSize, tileSize, tileSize);
+        }));
+      }
+      const paint = event => {
+        const rect = canvas.getBoundingClientRect();
+        const x = Math.floor((event.clientX - rect.left) * canvas.width / rect.width / tileSize);
+        const y = Math.floor((event.clientY - rect.top) * canvas.height / rect.height / tileSize);
+        if (x < 0 || x >= columns || y < 0 || y >= rows) return;
+        world[y][x] = event.button === 2 ? 0 : (world[y][x] + 1) % colors.length;
+        draw();
+      };
+      const erase = event => { event.preventDefault(); paint(event); };
+      canvas.addEventListener("click", paint);
+      canvas.addEventListener("contextmenu", erase);
+      cleanup = () => {
+        canvas.removeEventListener("click", paint);
+        canvas.removeEventListener("contextmenu", erase);
+      };
+      draw();
     }
   </script>
 </body>
